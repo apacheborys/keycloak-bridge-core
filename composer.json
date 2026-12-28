@@ -1,0 +1,86 @@
+{
+    "name": "apacheborys/keycloak-bridge-core",
+    "description": "Framework-free core of the Keycloak bridges: user mapping, profile bootstrap, JWT acceptance and events, on keycloak-php-client.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": [
+        "keycloak",
+        "jwt",
+        "oidc",
+        "user-migration"
+    ],
+    "require": {
+        "php": "^8.4",
+        "apacheborys/keycloak-php-client": "^0.8",
+        "psr/cache": "^3.0",
+        "psr/event-dispatcher": "^1.0",
+        "psr/log": "^3.0",
+        "ramsey/uuid": "^4.7 || ^5.0"
+    },
+    "require-dev": {
+        "ergebnis/composer-normalize": "^2.59",
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "infection/infection": "^0.35.16",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.5",
+        "rector/rector": "^2.9",
+        "shipmonk/composer-dependency-analyser": "^1.8",
+        "squizlabs/php_codesniffer": "^4.0"
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/apacheborys/keycloak-php-client"
+        }
+    ],
+    "prefer-stable": true,
+    "autoload": {
+        "psr-4": {
+            "Apacheborys\\KeycloakBridgeCore\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Apacheborys\\KeycloakBridgeCore\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "ergebnis/composer-normalize": true,
+            "infection/extension-installer": false,
+            "php-http/discovery": false,
+            "phpstan/extension-installer": true
+        }
+    },
+    "scripts": {
+        "check": [
+            "@cs:check",
+            "@phpstan",
+            "@rector",
+            "@deps:check",
+            "@test"
+        ],
+        "cs:check": [
+            "php-cs-fixer check --show-progress=none --diff",
+            "phpcs"
+        ],
+        "cs:fix": "php-cs-fixer fix",
+        "deps:check": [
+            "@composer validate --strict --no-check-lock",
+            "@composer normalize --dry-run --no-check-lock --no-update-lock",
+            "@composer audit",
+            "composer-dependency-analyser"
+        ],
+        "phpstan": "phpstan analyse -c phpstan.neon --memory-limit=512M",
+        "rector": "rector process --dry-run",
+        "test": "phpunit",
+        "test:coverage": [
+            "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-clover build/coverage/clover.xml",
+            "@php scripts/check-coverage.php build/coverage/clover.xml 97"
+        ],
+        "test:mutation": "@php -d pcov.enabled=1 vendor/bin/infection --no-progress --show-mutations=0"
+    }
+}
