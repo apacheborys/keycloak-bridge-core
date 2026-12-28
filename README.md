@@ -1,13 +1,110 @@
 # Keycloak bridge core
 
-The framework-free core of the Keycloak bridges for Symfony, Laravel and Yii3: user-entity configuration and mapping, the user-profile bootstrap, JWT acceptance of API requests and Keycloak event handling, on top of [keycloak-php-client](https://github.com/apacheborys/keycloak-php-client). It depends on PSR interfaces only.
+The framework-free core of the Keycloak bridges for Symfony, Laravel and Yii3. It is built on
+[keycloak-php-client](https://github.com/apacheborys/keycloak-php-client) and depends on PSR interfaces only.
+
+It contains:
+- user-entity configuration and mapping;
+- the user-profile bootstrap;
+- JWT acceptance of API requests;
+- Keycloak event handling: the webhook route, catch-up and reconcile.
+
+Applications use it through an adapter, not directly:
+- [symfony-keycloak-bundle](https://github.com/apacheborys/symfony-keycloak-bundle);
+- [laravel-keycloak-bridge](https://github.com/apacheborys/laravel-keycloak-bridge);
+- [yii3-keycloak-bridge](https://github.com/apacheborys/yii3-keycloak-bridge).
+
+The core is for writing such an adapter. The design is
+[ADR 0016](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/adr/0016-shared-bridge-core-for-framework-adapters.md)
+and
+[TDD-005](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/tdd/TDD-005-bridge-core-and-laravel.md)
+in the demo stand.
 
 ## Status
 
-Being set up (milestone M7). The design is
-[ADR 0016](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/adr/0016-shared-bridge-core-for-framework-adapters.md)
-in the demo stand, [keycloak-cluster](https://github.com/apacheborys/keycloak-cluster). There is no release yet,
-and the package is not on Packagist.
+Version 0.1.0 is in development; there is no release yet. The package is not on Packagist. Install it from
+GitHub:
+
+```json
+{
+    "repositories": [
+        { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-bridge-core" },
+        { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-php-client" }
+    ],
+    "require": { "apacheborys/keycloak-bridge-core": "^0.1" }
+}
+```
+
+Requirements: PHP 8.4, keycloak-php-client ^0.8, `psr/cache`, `psr/event-dispatcher`, `psr/log`, `ramsey/uuid`.
+
+## Components
+
+| Namespace | What it does |
+|---|---|
+| `Config` | `UserEntityConfig` / `UserEntityAttributeConfig`: how a local user maps to Keycloak (realm, identifier attribute, other attributes, roles). `UserEntityConfig::fromArray()` takes the keys of the Symfony bundle's `user_entities.<class>` node, with the same defaults. A `PropertyReaderInterface` reads attribute values: `ReflectionPropertyReader` for declared properties; adapters bring their own, such as an Eloquent reader |
+| `Mapper` | `LocalEntityMapper` and `CallsignedLocalUserMapper`: the client's `LocalKeycloakUserBridgeMapperInterface` built from the config |
+| `Callsign` | `CallsignValuePrefixer`: the application's callsign on identifier values and role names |
+| `Bootstrap` | `KeycloakBootstrapper`: puts the configured attributes into the realm's user profile |
+| `SigningKeys` | `SigningKeyRefresher`: refreshes the cached signing keys of the configured realms, for a scheduled command |
+| `Jwt` | `JwtRequestAuthenticator`: from an `Authorization` header to an `AcceptedToken` (identifier, subject, roles), or a `JwtAuthenticationFailure` with its `FailureReason` and HTTP status |
+| `Events` | `KeycloakEventHandler` (deduplicate, dispatch to an `EventSinkInterface`), `WebhookRequestHandler` (the webhook route without framework types), `EventsCatchUp`, `EventsReconciler` |
+
+### JWT acceptance
+
+```php
+$authenticator = new JwtRequestAuthenticator(
+    jwtAcceptanceService: $keycloakService,          // the client's KeycloakServiceInterface
+    allowedIssuers: ['https://sso.example.com/realms/users'],
+    allowedAudiences: ['my-api'],
+    userEntityConfigs: [$userConfig],
+    callsignValuePrefixer: new CallsignValuePrefixer('my-app'),
+    logger: $logger,
+);
+
+try {
+    $token = $authenticator->authenticate($request->getHeaderLine('Authorization'));
+    $token->getIdentifier(); // the local user id, callsign stripped
+    $token->getRoles();
+} catch (JwtAuthenticationFailure $failure) {
+    // e.g. {"message": "Authentication failed.", "reason": "token_validation_failed"}
+    $status = $failure->statusCode(exposeInfrastructureFailure: true); // 401, 403, 429, 502 or 503
+    $reason = $failure->getReason()->value;
+}
+```
+
+The checks run in order:
+1. a bearer token is present;
+2. it parses;
+3. its issuer is allowed;
+4. it is an access token;
+5. the client verifies the signature, expiry and audience;
+6. it carries the configured identifier claim.
+
+Tokens and secrets are never logged.
+
+### Events
+
+```php
+$handler = new KeycloakEventHandler($psr6Pool, new Psr14EventSink($psr14Dispatcher));
+$webhook = new WebhookRequestHandler(new WebhookSignatureVerifier(), [$secret], $handler, $logger);
+
+$outcome = $webhook->handle(
+    $request->getHeaderLine('Content-Length'),
+    static fn(): string => (string) $request->getBody(),
+    $request->getHeaderLine(WebhookRequestHandler::SIGNATURE_HEADER),
+    $request->getHeaderLine(WebhookRequestHandler::EVENT_ID_HEADER),
+);
+// send $outcome->getBody() as JSON with $outcome->getStatusCode()
+```
+
+The deduplication and catch-up cache keys are the bundle 0.6's, so an upgrade keeps what was remembered.
+
+## Development
+
+Run the checks with `composer check`. In keycloak-cluster, `make test REPO=keycloak-bridge-core` runs the CI
+workflow locally on PHP 8.4, 8.5 and 8.6. The gates are the client's and the bundle's: PHP-CS-Fixer,
+PHP_CodeSniffer, PHPStan max, Rector, the dependency analyser, PHPUnit with a line-coverage floor, and Infection on
+the whole source. A fitness test fails if the core requires or imports a framework.
 
 ## License
 
