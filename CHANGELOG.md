@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-28
+
 ### Added
 
 - The core, moved from symfony-keycloak-bundle 0.6.0 (keycloak-cluster ADR 0016, TDD-005), with its tests.
@@ -35,3 +37,6 @@ All notable changes to this project are documented in this file. The format foll
   tree did this; without the check every delivery would fail with an uncaught exception.
 - `UserEntityConfig::__construct()` and the factory accept `attributes_map` entries without `attribute_name`,
   `jwt_claim_name` or `create_if_missing`. They were required in code and filled by the Config tree.
+
+[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/apacheborys/keycloak-bridge-core/releases/tag/0.1.0
