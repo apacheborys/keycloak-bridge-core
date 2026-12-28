@@ -8,6 +8,7 @@ use Apacheborys\KeycloakPhpClient\Event\EnvelopeException;
 use Apacheborys\KeycloakPhpClient\Webhook\WebhookSignatureException;
 use Apacheborys\KeycloakPhpClient\Webhook\WebhookSignatureVerifier;
 use Closure;
+use InvalidArgumentException;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -26,13 +27,24 @@ final readonly class WebhookRequestHandler
 
     /**
      * @param list<string> $secrets the current secret and, during a rotation, the previous one
+     *
+     * @throws InvalidArgumentException when no secret is given or one is empty: refused here, at wiring time,
+     *                                  rather than on every request
      */
     public function __construct(
         private WebhookSignatureVerifier $verifier,
         private array $secrets,
         private KeycloakEventHandler $handler,
         private ?LoggerInterface $logger = null,
-    ) {}
+    ) {
+        if ($secrets === []) {
+            throw new InvalidArgumentException('At least one webhook secret is required.');
+        }
+
+        if (in_array('', $secrets, true)) {
+            throw new InvalidArgumentException('A webhook secret cannot be empty.');
+        }
+    }
 
     /**
      * @param ?string $contentLength the request's Content-Length header

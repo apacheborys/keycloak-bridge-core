@@ -13,6 +13,8 @@ use Apacheborys\KeycloakBridgeCore\Tests\Stub\Event\RecordingDispatcher;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\InMemoryCachePool;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\InMemoryLogger;
 use Apacheborys\KeycloakPhpClient\Webhook\WebhookSignatureVerifier;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -157,6 +159,29 @@ final class WebhookRequestHandlerTest extends TestCase
             new KeycloakEventHandler(new InMemoryCachePool(), new Psr14EventSink($failing)),
         );
         self::assertSame(500, $this->post($handler, Envelopes::body())->getStatusCode());
+    }
+
+    /**
+     * The bundle's Config tree refuses these; an adapter without one gets the error when it wires the handler, not
+     * a 500 on every delivery (which the extension would retry).
+     *
+     * @param list<string> $secrets
+     */
+    #[DataProvider('unusableSecrets')]
+    public function testRefusesUnusableSecretsAtConstruction(array $secrets, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs($message);
+        $this->handler($secrets);
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, string}>
+     */
+    public static function unusableSecrets(): iterable
+    {
+        yield 'none' => [[], 'At least one webhook secret is required.'];
+        yield 'an empty one' => [[Envelopes::SECRET, ''], 'A webhook secret cannot be empty.'];
     }
 
     /**

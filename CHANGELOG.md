@@ -31,5 +31,7 @@ All notable changes to this project are documented in this file. The format foll
 ### Changed (compared with the bundle 0.6.0)
 
 - `UserEntityConfig` refuses a blank realm.
+- `WebhookRequestHandler` refuses an empty secret list or an empty secret when it is built. The bundle's Config
+  tree did this; without the check every delivery would fail with an uncaught exception.
 - `UserEntityConfig::__construct()` and the factory accept `attributes_map` entries without `attribute_name`,
   `jwt_claim_name` or `create_if_missing`. They were required in code and filled by the Config tree.
