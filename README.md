@@ -22,8 +22,7 @@ in the demo stand.
 
 ## Status
 
-Version 0.1.0 is in development; there is no release yet. The package is not on Packagist. Install it from
-GitHub:
+Released as GitHub tags (latest: 0.1.1). The package is not on Packagist. Install it from GitHub:
 
 ```json
 {
@@ -35,7 +34,10 @@ GitHub:
 }
 ```
 
-Requirements: PHP 8.4, keycloak-php-client ^0.8, `psr/cache`, `psr/event-dispatcher`, `psr/log`, `ramsey/uuid`.
+Requirements: PHP 8.4, keycloak-php-client ^0.8 or ^0.9, `psr/cache`, `psr/event-dispatcher`, `psr/log`, `ramsey/uuid`.
+
+The event deduplication and the catch-up cursor take a PSR-6 pool. With a PSR-16 cache (Laravel, Yii3), wrap it
+in the client's `SimpleCachePool` (client 0.9): `new \Apacheborys\KeycloakPhpClient\Cache\SimpleCachePool($cache)`.
 
 ## Components
 
