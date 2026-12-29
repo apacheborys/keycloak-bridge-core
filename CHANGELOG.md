@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-29
+
+### Changed
+
+- Accepts keycloak-php-client 0.9 as well as 0.8 (`^0.8 || ^0.9`). With 0.9, a PSR-16 cache can be given to the
+  event deduplication and the catch-up cursor through the client's `Cache\SimpleCachePool` (keycloak-cluster
+  TDD-006 §9 Q2). No code changed.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
@@ -38,5 +46,6 @@ All notable changes to this project are documented in this file. The format foll
 - `UserEntityConfig::__construct()` and the factory accept `attributes_map` entries without `attribute_name`,
   `jwt_claim_name` or `create_if_missing`. They were required in code and filled by the Config tree.
 
-[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.1...HEAD
+[0.1.1]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/apacheborys/keycloak-bridge-core/releases/tag/0.1.0

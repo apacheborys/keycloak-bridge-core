@@ -11,7 +11,7 @@
     ],
     "require": {
         "php": "^8.4",
-        "apacheborys/keycloak-php-client": "^0.8",
+        "apacheborys/keycloak-php-client": "^0.8 || ^0.9",
         "psr/cache": "^3.0",
         "psr/event-dispatcher": "^1.0",
         "psr/log": "^3.0",
