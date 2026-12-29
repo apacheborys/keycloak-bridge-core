@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- `Config\BridgeConfig` and `Config\ConfigReader`, moved from laravel-keycloak-bridge 0.1 without its Laravel keys
+  (`cache_store`, `security.user`): the bridge configuration array with the Laravel bridge's keys and defaults,
+  checked, with errors that name the full key under a prefix (`keycloak` by default). `clientConfig()` and
+  `catchUpClientConfig()` build the client's `KeycloakClientConfig`. `ConfigReader` is public, with `oneOf()`
+  for a bridge's own modes (keycloak-cluster TDD-006 §4.6).
+- `Assembly\BridgeServices`: the client, its service and every core service, built once each from a
+  `BridgeConfig`, a PSR-18 client, PSR-17 factories, a PSR-6 pool or PSR-16 cache, an event sink and a logger,
+  as the Laravel bridge 0.1's service provider built them. The app's custom mappers and property readers come
+  from two optional closures.
+
+### Changed
+
+- Requires keycloak-php-client `^0.9` (was `^0.8 || ^0.9`), for `SimpleCachePool`, and `psr/http-client`,
+  `psr/http-factory` and `psr/simple-cache`. Apps on the client 0.8 stay on the core 0.1.
+
 ## [0.1.1] - 2026-12-29
 
 ### Changed
