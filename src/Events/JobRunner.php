@@ -26,6 +26,12 @@ final readonly class JobRunner
     public const string CATCH_UP = 'catch-up';
     public const string RECONCILE = 'reconcile';
 
+    /** What the bridges' commands print, so that they read alike: sprintf() with the realm. */
+    public const string BUSY_MESSAGE = 'Realm %s: another run holds the lock; skipped.';
+
+    /** sprintf() with the job. */
+    public const string NO_LOCK_WARNING = 'No lock is configured: overlapping runs of %s are not kept apart.';
+
     private const int ERROR_LENGTH = 500;
 
     public function __construct(

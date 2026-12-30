@@ -148,8 +148,8 @@ if (!$run->ran) {
     // another run holds the lock: not an error, exit 0
 }
 
-$status = $runner->status(JobRunner::CATCH_UP, $realm);  // ?JobStatus
-$healthy = $status?->isFresh(new DateTimeImmutable(), 1800) ?? false;
+$report = JobReport::for($runner->status(JobRunner::CATCH_UP, $realm), JobRunner::CATCH_UP, $realm, $now, '30m');
+// print $report->lines; exit 0 when $report->healthy, else 1
 ```
 
 - **The lock.** `JobLockInterface::acquire()` takes it without waiting, with a TTL (`events.lock_ttl`, 900 seconds),
@@ -158,6 +158,8 @@ $healthy = $status?->isFresh(new DateTimeImmutable(), 1800) ?? false;
 - **The status.** The last success (with its counts) and the last failure (the exception class and message, cut to
   500 characters) are kept in the bridge cache under `keycloak_bridge.status.`, unless the app gives its own
   `JobStatusStoreInterface`. A job that throws is recorded, and its exception goes on to the caller.
+- **The report.** `JobReport` gives the status command's lines and exit code, and reads `--max-age` (`90s`, `30m`,
+  `2h`, `7d`). With `JobRunner::BUSY_MESSAGE` and `NO_LOCK_WARNING`, every bridge prints the same text.
 
 ## Development
 

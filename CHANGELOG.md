@@ -14,6 +14,8 @@ All notable changes to this project are documented in this file. The format foll
   lease releases only itself.
 - `Events\JobStatusStoreInterface`, `Events\CacheJobStatusStore` (in the bridge cache, keys
   `keycloak_bridge.status.`) and `Events\JobStatus` with `isFresh()`, for a status command.
+- `Events\JobReport`: the lines and the exit code of a status command, and its `--max-age` durations; with
+  `JobRunner::BUSY_MESSAGE` and `JobRunner::NO_LOCK_WARNING`, the bridges print the same text.
 - `BridgeServices::jobRunner()`, and the `events.lock_ttl` key (900 seconds by default) in `BridgeConfig`
   (`jobLockTtl`).
 - `CatchUpResult::toCounts()` and `ReconcileResult::toCounts()`.
