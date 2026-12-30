@@ -22,7 +22,7 @@ in the demo stand.
 
 ## Status
 
-Released as GitHub tags (latest: 0.2.0). The package is not on Packagist. Install it from GitHub:
+Released as GitHub tags (latest: 0.3.0). The package is not on Packagist. Install it from GitHub:
 
 ```json
 {
@@ -30,7 +30,7 @@ Released as GitHub tags (latest: 0.2.0). The package is not on Packagist. Instal
         { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-bridge-core" },
         { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-php-client" }
     ],
-    "require": { "apacheborys/keycloak-bridge-core": "^0.2" }
+    "require": { "apacheborys/keycloak-bridge-core": "^0.3" }
 }
 ```
 
