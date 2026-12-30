@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 
 - `Config\BridgeConfig` and `Config\ConfigReader`, moved from laravel-keycloak-bridge 0.1 without its Laravel keys
@@ -63,6 +65,7 @@ All notable changes to this project are documented in this file. The format foll
 - `UserEntityConfig::__construct()` and the factory accept `attributes_map` entries without `attribute_name`,
   `jwt_claim_name` or `create_if_missing`. They were required in code and filled by the Config tree.
 
-[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.1...HEAD
+[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/apacheborys/keycloak-bridge-core/releases/tag/0.1.0
