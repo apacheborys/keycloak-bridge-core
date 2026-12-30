@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Added
+
+- `Events\JobRunner`: runs a scheduled job (the catch-up, the reconcile) under an optional lock, and records its
+  last success and last failure (keycloak-cluster TDD-007). A run that finds the lock held is skipped, and a job
+  that throws is recorded before its exception goes on.
+- `Events\JobLockInterface` and `Events\JobLeaseInterface`, for the bridges to adapt their framework's lock. The
+  lease releases only itself.
+- `Events\JobStatusStoreInterface`, `Events\CacheJobStatusStore` (in the bridge cache, keys
+  `keycloak_bridge.status.`) and `Events\JobStatus` with `isFresh()`, for a status command.
+- `BridgeServices::jobRunner()`, and the `events.lock_ttl` key (900 seconds by default) in `BridgeConfig`
+  (`jobLockTtl`).
+- `CatchUpResult::toCounts()` and `ReconcileResult::toCounts()`.
+
+### Changed
+
+- Requires `psr/clock` (the client already did).
+
 ## [0.2.0] - 2026-12-30
 
 ### Added

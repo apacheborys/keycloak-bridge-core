@@ -11,10 +11,14 @@ use Apacheborys\KeycloakBridgeCore\Config\PropertyReaderInterface;
 use Apacheborys\KeycloakBridgeCore\Config\ReflectionPropertyReader;
 use Apacheborys\KeycloakBridgeCore\Config\UserEntityConfig;
 use Apacheborys\KeycloakBridgeCore\Events\CacheCatchUpCursorStore;
+use Apacheborys\KeycloakBridgeCore\Events\CacheJobStatusStore;
 use Apacheborys\KeycloakBridgeCore\Events\CatchUpCursorStoreInterface;
 use Apacheborys\KeycloakBridgeCore\Events\EventsCatchUp;
 use Apacheborys\KeycloakBridgeCore\Events\EventSinkInterface;
 use Apacheborys\KeycloakBridgeCore\Events\EventsReconciler;
+use Apacheborys\KeycloakBridgeCore\Events\JobLockInterface;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
+use Apacheborys\KeycloakBridgeCore\Events\JobStatusStoreInterface;
 use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
 use Apacheborys\KeycloakBridgeCore\Events\LocalUserIteratorInterface;
 use Apacheborys\KeycloakBridgeCore\Events\WebhookRequestHandler;
@@ -33,6 +37,7 @@ use Apacheborys\KeycloakPhpClient\Webhook\WebhookSignatureVerifier;
 use Closure;
 use InvalidArgumentException;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Clock\ClockInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
@@ -259,6 +264,24 @@ final class BridgeServices
             new KeycloakEventFeed($store, $this->config->catchUpOverlapMs),
             $cursors ?? new CacheCatchUpCursorStore($this->pool),
             $this->eventHandler(),
+        );
+    }
+
+    /**
+     * The runner of the scheduled jobs (catch-up, reconcile): the app's lock, if it gives one, and the job status
+     * in the cache unless it gives its own store (keycloak-cluster TDD-007). Not shared, as the lock may differ.
+     */
+    public function jobRunner(
+        ?JobLockInterface $lock = null,
+        ?JobStatusStoreInterface $status = null,
+        ?ClockInterface $clock = null,
+    ): JobRunner {
+        return new JobRunner(
+            $status ?? new CacheJobStatusStore($this->pool),
+            $lock,
+            $this->config->jobLockTtl,
+            $clock,
+            $this->logger,
         );
     }
 

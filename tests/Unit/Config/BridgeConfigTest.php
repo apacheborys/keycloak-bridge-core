@@ -55,6 +55,7 @@ final class BridgeConfigTest extends TestCase
         self::assertNull($config->catchUpClientSecret);
         self::assertSame(60_000, $config->catchUpOverlapMs);
         self::assertSame('users', $config->reconcileRealm);
+        self::assertSame(900, $config->jobLockTtl);
     }
 
     public function testReadsEveryKeyItIsGiven(): void
@@ -84,6 +85,7 @@ final class BridgeConfigTest extends TestCase
                 'tolerance' => 60,
                 'dedupe_ttl' => 600,
                 'catch_up' => ['overlap_ms' => 5000],
+                'lock_ttl' => 120,
             ],
         ]);
 
@@ -110,6 +112,7 @@ final class BridgeConfigTest extends TestCase
         self::assertSame(60, $config->eventTolerance);
         self::assertSame(600, $config->dedupeTtl);
         self::assertSame(5000, $config->catchUpOverlapMs);
+        self::assertSame(120, $config->jobLockTtl);
     }
 
     public function testTheCatchUpTakesItsOwnRealmAndClient(): void

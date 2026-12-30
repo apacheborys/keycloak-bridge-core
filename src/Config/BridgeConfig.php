@@ -53,6 +53,7 @@ final readonly class BridgeConfig
         public ?string $catchUpClientSecret,
         public int $catchUpOverlapMs,
         public string $reconcileRealm,
+        public int $jobLockTtl = 900,
     ) {}
 
     /**
@@ -117,6 +118,7 @@ final readonly class BridgeConfig
                 : $reader->optionalString('events.catch_up.client_secret'),
             catchUpOverlapMs: $reader->int('events.catch_up.overlap_ms', 60_000),
             reconcileRealm: $reader->optionalString('events.reconcile.realm') ?? $clientRealm,
+            jobLockTtl: $reader->int('events.lock_ttl', 900),
         );
     }
 
