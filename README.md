@@ -22,7 +22,7 @@ in the demo stand.
 
 ## Status
 
-Released as GitHub tags (latest: 0.2.0). The package is not on Packagist. Install it from GitHub:
+Released as GitHub tags (latest: 0.3.0). The package is not on Packagist. Install it from GitHub:
 
 ```json
 {
@@ -30,12 +30,12 @@ Released as GitHub tags (latest: 0.2.0). The package is not on Packagist. Instal
         { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-bridge-core" },
         { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-php-client" }
     ],
-    "require": { "apacheborys/keycloak-bridge-core": "^0.2" }
+    "require": { "apacheborys/keycloak-bridge-core": "^0.3" }
 }
 ```
 
 Requirements: PHP 8.4, keycloak-php-client ^0.9 (0.1.x also accepts ^0.8), `psr/cache`, `psr/simple-cache`,
-`psr/event-dispatcher`, `psr/http-client`, `psr/http-factory`, `psr/log`, `ramsey/uuid`.
+`psr/clock`, `psr/event-dispatcher`, `psr/http-client`, `psr/http-factory`, `psr/log`, `ramsey/uuid`.
 
 The event deduplication and the catch-up cursor take a PSR-6 pool. With a PSR-16 cache (Laravel, Yii3), wrap it
 in the client's `SimpleCachePool`: `new \Apacheborys\KeycloakPhpClient\Cache\SimpleCachePool($cache)`.
@@ -79,6 +79,7 @@ $services->jwtRequestAuthenticator();   // also: keycloakHttpClient(), keycloakS
 $services->webhookRequestHandler();     // callsignPrefixer(), bootstrapper(), signingKeyRefresher(), eventHandler()
 $services->reconciler($localUsers);     // new on each call: the app's LocalUserIteratorInterface
 $services->catchUp();                   // new on each call; LogicException when events.catch_up.enabled is false
+$services->jobRunner($lock);            // new on each call: the app's JobLockInterface, or none
 ```
 
 Nothing calls Keycloak until a service is used. Keys a single framework has (Laravel's `cache_store`, a bridge's
@@ -133,6 +134,32 @@ $outcome = $webhook->handle(
 ```
 
 The deduplication and catch-up cache keys are the bundle 0.6's, so an upgrade keeps what was remembered.
+
+### Scheduled jobs
+
+Since 0.3, `JobRunner` runs the catch-up and the reconcile on a schedule (keycloak-cluster TDD-007). It keeps a job
+to one run per realm at a time, and records how each run ended:
+
+```php
+$runner = $services->jobRunner($lock);  // a JobLockInterface on the framework's lock; null runs without one
+
+$run = $runner->run(JobRunner::CATCH_UP, $realm, fn(): array => $catchUp->run($realm, $from)->toCounts());
+if (!$run->ran) {
+    // another run holds the lock: not an error, exit 0
+}
+
+$report = JobReport::for($runner->status(JobRunner::CATCH_UP, $realm), JobRunner::CATCH_UP, $realm, $now, '30m');
+// print $report->lines; exit 0 when $report->healthy, else 1
+```
+
+- **The lock.** `JobLockInterface::acquire()` takes it without waiting, with a TTL (`events.lock_ttl`, 900 seconds),
+  and returns a `JobLeaseInterface` that releases only itself. A run that outlived its TTL therefore does not
+  release the next run's lock. Its store must be shared by every host that runs the job.
+- **The status.** The last success (with its counts) and the last failure (the exception class and message, cut to
+  500 characters) are kept in the bridge cache under `keycloak_bridge.status.`, unless the app gives its own
+  `JobStatusStoreInterface`. A job that throws is recorded, and its exception goes on to the caller.
+- **The report.** `JobReport` gives the status command's lines and exit code, and reads `--max-age` (`90s`, `30m`,
+  `2h`, `7d`). With `JobRunner::BUSY_MESSAGE` and `NO_LOCK_WARNING`, every bridge prints the same text.
 
 ## Development
 

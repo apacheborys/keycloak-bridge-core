@@ -29,4 +29,12 @@ final readonly class ReconcileResult
     {
         return $this->localUsersChecked;
     }
+
+    /**
+     * @return array{reconciled: int, missing: int}
+     */
+    public function toCounts(): array
+    {
+        return ['reconciled' => $this->reconciled, 'missing' => $this->missing];
+    }
 }

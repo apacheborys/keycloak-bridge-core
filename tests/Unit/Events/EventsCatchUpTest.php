@@ -59,6 +59,7 @@ final class EventsCatchUpTest extends TestCase
         self::assertSame(2, $result->getDispatched());
         self::assertSame(0, $result->getDuplicates());
         self::assertSame(1, $result->getPages());
+        self::assertSame(['dispatched' => 2, 'duplicates' => 0, 'pages' => 1], $result->toCounts());
         self::assertCount(2, $this->dispatcher->events);
         self::assertSame(self::T + 20, $this->cursors->cursors['demo']->getTimeMs());
         self::assertEquals($this->cursors->cursors['demo'], $result->getCursor());

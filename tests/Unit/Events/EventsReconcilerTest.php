@@ -111,6 +111,7 @@ final class EventsReconcilerTest extends TestCase
             [1, 1, true],
             [$result->getReconciled(), $result->getMissing(), $result->areLocalUsersChecked()],
         );
+        self::assertSame(['reconciled' => 1, 'missing' => 1], $result->toCounts());
     }
 
     /**

@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
+### Added
+
+- `Events\JobRunner`: runs a scheduled job (the catch-up, the reconcile) under an optional lock, and records its
+  last success and last failure (keycloak-cluster TDD-007). A run that finds the lock held is skipped, and a job
+  that throws is recorded before its exception goes on.
+- `Events\JobLockInterface` and `Events\JobLeaseInterface`, for the bridges to adapt their framework's lock. The
+  lease releases only itself.
+- `Events\JobStatusStoreInterface`, `Events\CacheJobStatusStore` (in the bridge cache, keys
+  `keycloak_bridge.status.`) and `Events\JobStatus` with `isFresh()`, for a status command.
+- `Events\JobReport`: the lines and the exit code of a status command, and its `--max-age` durations; with
+  `JobRunner::BUSY_MESSAGE` and `JobRunner::NO_LOCK_WARNING`, the bridges print the same text.
+- `BridgeServices::jobRunner()`, and the `events.lock_ttl` key (900 seconds by default) in `BridgeConfig`
+  (`jobLockTtl`).
+- `CatchUpResult::toCounts()` and `ReconcileResult::toCounts()`.
+
+### Changed
+
+- Requires `psr/clock` (the client already did).
+
 ## [0.2.0] - 2026-12-30
 
 ### Added
@@ -65,7 +86,8 @@ All notable changes to this project are documented in this file. The format foll
 - `UserEntityConfig::__construct()` and the factory accept `attributes_map` entries without `attribute_name`,
   `jwt_claim_name` or `create_if_missing`. They were required in code and filled by the Config tree.
 
-[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/apacheborys/keycloak-bridge-core/releases/tag/0.1.0

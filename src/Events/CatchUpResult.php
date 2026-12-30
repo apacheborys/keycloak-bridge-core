@@ -34,4 +34,12 @@ final readonly class CatchUpResult
     {
         return $this->cursor;
     }
+
+    /**
+     * @return array{dispatched: int, duplicates: int, pages: int}
+     */
+    public function toCounts(): array
+    {
+        return ['dispatched' => $this->dispatched, 'duplicates' => $this->duplicates, 'pages' => $this->pages];
+    }
 }

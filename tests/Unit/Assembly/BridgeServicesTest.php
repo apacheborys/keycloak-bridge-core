@@ -7,7 +7,10 @@ namespace Apacheborys\KeycloakBridgeCore\Tests\Unit\Assembly;
 use Apacheborys\KeycloakBridgeCore\Assembly\BridgeServices;
 use Apacheborys\KeycloakBridgeCore\Config\BridgeConfig;
 use Apacheborys\KeycloakBridgeCore\Config\PropertyReaderInterface;
+use Apacheborys\KeycloakBridgeCore\Events\CacheJobStatusStore;
 use Apacheborys\KeycloakBridgeCore\Events\EventHandling;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
+use Apacheborys\KeycloakBridgeCore\Events\JobStatus;
 use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
 use Apacheborys\KeycloakBridgeCore\Events\WebhookOutcome;
 use Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper;
@@ -18,6 +21,8 @@ use Apacheborys\KeycloakBridgeCore\Tests\Stub\Event\InMemoryCursorStore;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\Event\RecordingDispatcher;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\InMemoryCachePool;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\InMemoryLogger;
+use Apacheborys\KeycloakBridgeCore\Tests\Stub\Job\FixedClock;
+use Apacheborys\KeycloakBridgeCore\Tests\Stub\Job\InMemoryJobLock;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\LocalUser;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\Mapper\CustomMappedUserMapper;
 use Apacheborys\KeycloakBridgeCore\Tests\Support\ArraySimpleCache;
@@ -268,6 +273,32 @@ final class BridgeServicesTest extends TestCase
         self::assertNull($services->catchUp()->storedCursor('users'));
         self::assertSame(1_798_279_200_000, $services->catchUp($cursors)->storedCursor('users')?->getTimeMs());
         self::assertSame([], $this->keycloak->requests);
+    }
+
+    public function testTheJobRunnerTakesTheAppsLockAndTheConfiguredTtl(): void
+    {
+        $pool = new InMemoryCachePool();
+        $services = $this->services(cache: $pool, events: ['lock_ttl' => 120]);
+        $lock = new InMemoryJobLock();
+        $clock = new FixedClock();
+
+        self::assertFalse($services->jobRunner()->hasLock());
+        $runner = $services->jobRunner($lock, clock: $clock);
+        self::assertNotSame($runner, $services->jobRunner($lock));
+
+        self::assertTrue($runner->run(JobRunner::CATCH_UP, 'users', static fn(): array => ['pages' => 1])->ran);
+        self::assertSame(120, $lock->acquired[0]['ttl']);
+        self::assertEquals(
+            new JobStatus($clock->now, ['pages' => 1]),
+            new CacheJobStatusStore($pool)->last(JobRunner::CATCH_UP, 'users'),
+            'the status is kept in the bridge cache',
+        );
+        self::assertSame('Keycloak {job} done.', $this->logger->records[0]['message'], 'with the bridge logger');
+
+        $status = new CacheJobStatusStore(new InMemoryCachePool());
+        $services->jobRunner(status: $status)->run(JobRunner::RECONCILE, 'users', static fn(): array => []);
+        self::assertNotNull($status->last(JobRunner::RECONCILE, 'users'));
+        self::assertNull(new CacheJobStatusStore($pool)->last(JobRunner::RECONCILE, 'users'));
     }
 
     public function testTheReconcilerTakesTheAppsUsers(): void
