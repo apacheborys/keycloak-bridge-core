@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
+### Added
+
+- `Config\BridgeConfig` and `Config\ConfigReader`, moved from laravel-keycloak-bridge 0.1 without its Laravel keys
+  (`cache_store`, `security.user`): the bridge configuration array with the Laravel bridge's keys and defaults,
+  checked, with errors that name the full key under a prefix (`keycloak` by default). `clientConfig()` and
+  `catchUpClientConfig()` build the client's `KeycloakClientConfig`. `ConfigReader` is public, with `oneOf()`
+  for a bridge's own modes (keycloak-cluster TDD-006 §4.6).
+- `Assembly\BridgeServices`: the client, its service and every core service, built once each from a
+  `BridgeConfig`, a PSR-18 client, PSR-17 factories, a PSR-6 pool or PSR-16 cache, an event sink and a logger,
+  as the Laravel bridge 0.1's service provider built them. The app's custom mappers and property readers come
+  from two optional closures.
+
+### Changed
+
+- Requires keycloak-php-client `^0.9` (was `^0.8 || ^0.9`), for `SimpleCachePool`, and `psr/http-client`,
+  `psr/http-factory` and `psr/simple-cache`. Apps on the client 0.8 stay on the core 0.1.
+
 ## [0.1.1] - 2026-12-29
 
 ### Changed
@@ -46,6 +65,7 @@ All notable changes to this project are documented in this file. The format foll
 - `UserEntityConfig::__construct()` and the factory accept `attributes_map` entries without `attribute_name`,
   `jwt_claim_name` or `create_if_missing`. They were required in code and filled by the Config tree.
 
-[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.1...HEAD
+[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/apacheborys/keycloak-bridge-core/releases/tag/0.1.0

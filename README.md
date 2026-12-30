@@ -22,7 +22,7 @@ in the demo stand.
 
 ## Status
 
-Released as GitHub tags (latest: 0.1.1). The package is not on Packagist. Install it from GitHub:
+Released as GitHub tags (latest: 0.2.0). The package is not on Packagist. Install it from GitHub:
 
 ```json
 {
@@ -30,26 +30,59 @@ Released as GitHub tags (latest: 0.1.1). The package is not on Packagist. Instal
         { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-bridge-core" },
         { "type": "vcs", "url": "https://github.com/apacheborys/keycloak-php-client" }
     ],
-    "require": { "apacheborys/keycloak-bridge-core": "^0.1" }
+    "require": { "apacheborys/keycloak-bridge-core": "^0.2" }
 }
 ```
 
-Requirements: PHP 8.4, keycloak-php-client ^0.8 or ^0.9, `psr/cache`, `psr/event-dispatcher`, `psr/log`, `ramsey/uuid`.
+Requirements: PHP 8.4, keycloak-php-client ^0.9 (0.1.x also accepts ^0.8), `psr/cache`, `psr/simple-cache`,
+`psr/event-dispatcher`, `psr/http-client`, `psr/http-factory`, `psr/log`, `ramsey/uuid`.
 
 The event deduplication and the catch-up cursor take a PSR-6 pool. With a PSR-16 cache (Laravel, Yii3), wrap it
-in the client's `SimpleCachePool` (client 0.9): `new \Apacheborys\KeycloakPhpClient\Cache\SimpleCachePool($cache)`.
+in the client's `SimpleCachePool`: `new \Apacheborys\KeycloakPhpClient\Cache\SimpleCachePool($cache)`.
+`BridgeServices` does that for you.
 
 ## Components
 
 | Namespace | What it does |
 |---|---|
-| `Config` | `UserEntityConfig` / `UserEntityAttributeConfig`: how a local user maps to Keycloak (realm, identifier attribute, other attributes, roles). `UserEntityConfig::fromArray()` takes the keys of the Symfony bundle's `user_entities.<class>` node, with the same defaults. A `PropertyReaderInterface` reads attribute values: `ReflectionPropertyReader` for declared properties; adapters bring their own, such as an Eloquent reader |
+| `Assembly` | `BridgeServices`: the client and every service below, built once from a `BridgeConfig` and the app's PSR objects, for a framework container to expose |
+| `Config` | `BridgeConfig` and `ConfigReader`: the bridge's configuration array, checked, with errors that name the key. `UserEntityConfig` / `UserEntityAttributeConfig`: how a local user maps to Keycloak (realm, identifier attribute, other attributes, roles). `UserEntityConfig::fromArray()` takes the keys of the Symfony bundle's `user_entities.<class>` node, with the same defaults. A `PropertyReaderInterface` reads attribute values: `ReflectionPropertyReader` for declared properties; adapters bring their own, such as an Eloquent reader |
 | `Mapper` | `LocalEntityMapper` and `CallsignedLocalUserMapper`: the client's `LocalKeycloakUserBridgeMapperInterface` built from the config |
 | `Callsign` | `CallsignValuePrefixer`: the application's callsign on identifier values and role names |
 | `Bootstrap` | `KeycloakBootstrapper`: puts the configured attributes into the realm's user profile |
 | `SigningKeys` | `SigningKeyRefresher`: refreshes the cached signing keys of the configured realms, for a scheduled command |
 | `Jwt` | `JwtRequestAuthenticator`: from an `Authorization` header to an `AcceptedToken` (identifier, subject, roles), or a `JwtAuthenticationFailure` with its `FailureReason` and HTTP status |
 | `Events` | `KeycloakEventHandler` (deduplicate, dispatch to an `EventSinkInterface`), `WebhookRequestHandler` (the webhook route without framework types), `EventsCatchUp`, `EventsReconciler` |
+
+### A bridge in one object
+
+A framework bridge reads its configuration array, builds one `BridgeServices`, and exposes its methods as lazy
+shared container entries. The keys are the Laravel bridge's `config/keycloak.php`; the prefix only names them in
+errors.
+
+```php
+$config = BridgeConfig::fromArray($params['apacheborys/yii3-keycloak-bridge'], 'apacheborys/yii3-keycloak-bridge');
+
+$services = new BridgeServices(
+    $config,
+    $psr18Client,                  // the bridge's, with $config->httpTimeout and $config->httpConnectTimeout
+    $requestFactory,
+    $streamFactory,
+    $cache,                        // PSR-6 pool or PSR-16 cache
+    new Psr14EventSink($dispatcher),
+    $logger,
+    mapper: fn(string $class): object => $container->get($class),  // for user_entities.*.mapper other than the core's
+    propertyReader: null,          // or fn(string $class): PropertyReaderInterface, for an ORM's models
+);
+
+$services->jwtRequestAuthenticator();   // also: keycloakHttpClient(), keycloakService(), userEntities(),
+$services->webhookRequestHandler();     // callsignPrefixer(), bootstrapper(), signingKeyRefresher(), eventHandler()
+$services->reconciler($localUsers);     // new on each call: the app's LocalUserIteratorInterface
+$services->catchUp();                   // new on each call; LogicException when events.catch_up.enabled is false
+```
+
+Nothing calls Keycloak until a service is used. Keys a single framework has (Laravel's `cache_store`, a bridge's
+`security.user` modes) stay in the bridge, read with `new ConfigReader($array, $prefix)`, so the errors read alike.
 
 ### JWT acceptance
 
