@@ -52,6 +52,7 @@ in the client's `SimpleCachePool`: `new \Apacheborys\KeycloakPhpClient\Cache\Sim
 | `Bootstrap` | `KeycloakBootstrapper`: puts the configured attributes into the realm's user profile |
 | `SigningKeys` | `SigningKeyRefresher`: refreshes the cached signing keys of the configured realms, for a scheduled command |
 | `Jwt` | `JwtRequestAuthenticator`: from an `Authorization` header to an `AcceptedToken` (identifier, subject, roles), or a `JwtAuthenticationFailure` with its `FailureReason` and HTTP status |
+| `Migration` | `UserMigrator`: moves the app's users into Keycloak, one at a time, resumable, with retries and a report (keycloak-cluster ADR 0019, TDD-010) |
 | `Events` | `KeycloakEventHandler` (deduplicate, dispatch to an `EventSinkInterface`), `WebhookRequestHandler` (the webhook route without framework types), `EventsCatchUp`, `EventsReconciler` |
 
 ### A bridge in one object
@@ -160,6 +161,42 @@ $report = JobReport::for($runner->status(JobRunner::CATCH_UP, $realm), JobRunner
   `JobStatusStoreInterface`. A job that throws is recorded, and its exception goes on to the caller.
 - **The report.** `JobReport` gives the status command's lines and exit code, and reads `--max-age` (`90s`, `30m`,
   `2h`, `7d`). With `JobRunner::BUSY_MESSAGE` and `NO_LOCK_WARNING`, every bridge prints the same text.
+
+### Moving users into Keycloak
+
+Since 0.4, `UserMigrator` creates the app's users in Keycloak and writes each Keycloak id back (keycloak-cluster
+ADR 0019, TDD-010 §4.1). The bridge gives a `MigrationUserSourceInterface` over its users; the command wraps the
+run:
+
+```php
+$migrator = $services->userMigrator($source, $lock);  // the job lock: one run per user class at a time
+
+$report = $migrator->run(
+    new MigrationOptions(User::class, batch: 100, dryRun: false),
+    onResult: $writer->write(...),                 // MigrationReportWriter: JSON lines or CSV, never a hash
+    onProgress: fn(MigrationProgress $p) => $output->writeln($p->line()),
+);
+// null: another run holds the lock. Exit 0 when $report->isClean().
+```
+
+For each user without a Keycloak id:
+1. it looks the user up by the local id attribute. One match is `linked`; two are a `conflict`.
+2. Otherwise it creates the user:
+   - with its hash (`created`);
+   - without one (`created-password-to-set`, with `UPDATE_PASSWORD`). With `refuseWithoutHash`, such a user is
+     `refused` instead.
+   - A 409 is a `conflict`, never a link.
+3. It writes the id back through `markMigrated()`, only if the user's hash did not change. If the app changed the
+   password meanwhile, the user just created is deleted, and the user stays pending (`retried`).
+
+More about a run:
+- **Retries.** Keycloak calls are retried on 429 (after `Retry-After`), 5xx and lost connections; the write-back is
+  retried on any error. Each gets 5 tries, with backoff and jitter, up to 30 s apart. A user still failing is
+  `failed`, and the run goes on.
+- **Resuming.** A user with no Keycloak id is still pending, so the next run picks it up. A write-back lost after a
+  create is healed by that run: it finds the user and links it.
+- **`verify`** also reads back the users that already have a Keycloak id: each comes out `skipped` or `conflict`.
+- **The lock.** The lock's TTL is two hours by default (`$lockTtl`), and it is not renewed during a run.
 
 ## Development
 

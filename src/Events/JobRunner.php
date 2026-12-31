@@ -25,6 +25,7 @@ final readonly class JobRunner
 {
     public const string CATCH_UP = 'catch-up';
     public const string RECONCILE = 'reconcile';
+    public const string MIGRATION = 'migration';
 
     /** What the bridges' commands print, so that they read alike: sprintf() with the realm. */
     public const string BUSY_MESSAGE = 'Realm %s: another run holds the lock; skipped.';

@@ -11,7 +11,7 @@
     ],
     "require": {
         "php": "^8.4",
-        "apacheborys/keycloak-php-client": "^0.9",
+        "apacheborys/keycloak-php-client": "dev-feat/create-returns-id as 0.11.0",
         "psr/cache": "^3.0",
         "psr/clock": "^1.0",
         "psr/event-dispatcher": "^1.0",

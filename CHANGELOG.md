@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+Needs keycloak-php-client 0.11.
+
+### Added
+
+- `Migration\UserMigrator` (keycloak-cluster ADR 0019, TDD-010 §4.1, TASK-093): moves an app's users into
+  Keycloak, one at a time.
+  - It links a user found by the local id attribute, and creates the others: with their hash, or with
+    `UPDATE_PASSWORD`.
+  - It writes each id back only if the user's hash is unchanged.
+  - It retries Keycloak's 429, 5xx and lost connections, and any error of the write-back.
+  - It reports each user, and resumes where the last run stopped.
+- `Migration\MigrationUserSourceInterface`, for the bridges.
+- `MigrationCandidate`, `MigrationOptions`, `MigrationOutcome`, `MigrationResult`, `MigrationReport`,
+  `MigrationReportWriter` (JSON lines or CSV), `MigrationProgress` and `Retry`.
+- `BridgeServices::userMigrator()`, with its own lock TTL (two hours by default); `JobRunner::MIGRATION`.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

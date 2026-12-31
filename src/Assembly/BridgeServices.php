@@ -25,6 +25,9 @@ use Apacheborys\KeycloakBridgeCore\Events\WebhookRequestHandler;
 use Apacheborys\KeycloakBridgeCore\Jwt\JwtRequestAuthenticator;
 use Apacheborys\KeycloakBridgeCore\Mapper\CallsignedLocalUserMapper;
 use Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper;
+use Apacheborys\KeycloakBridgeCore\Migration\MigrationUserSourceInterface;
+use Apacheborys\KeycloakBridgeCore\Migration\Retry;
+use Apacheborys\KeycloakBridgeCore\Migration\UserMigrator;
 use Apacheborys\KeycloakBridgeCore\SigningKeys\SigningKeyRefresher;
 use Apacheborys\KeycloakPhpClient\Cache\SimpleCachePool;
 use Apacheborys\KeycloakPhpClient\Event\KeycloakEventFeed;
@@ -55,6 +58,9 @@ use Psr\SimpleCache\CacheInterface;
  */
 final class BridgeServices
 {
+    /** Two hours: about 500 000 users at the default pace. */
+    public const int MIGRATION_LOCK_TTL = 7200;
+
     private readonly CacheItemPoolInterface $pool;
 
     /** @var array<string, object> */
@@ -280,6 +286,29 @@ final class BridgeServices
             $status ?? new CacheJobStatusStore($this->pool),
             $lock,
             $this->config->jobLockTtl,
+            $clock,
+            $this->logger,
+        );
+    }
+
+    /**
+     * The migration of the app's users (keycloak-cluster TDD-010 §4.1), with the bridge's Keycloak service and
+     * logger. A new one on each call.
+     *
+     * @param int $lockTtl seconds; set it above the longest run, as the lock is not renewed during a run
+     */
+    public function userMigrator(
+        MigrationUserSourceInterface $source,
+        ?JobLockInterface $lock = null,
+        int $lockTtl = self::MIGRATION_LOCK_TTL,
+        ?JobStatusStoreInterface $status = null,
+        ?ClockInterface $clock = null,
+    ): UserMigrator {
+        return new UserMigrator(
+            $this->keycloakService(),
+            $source,
+            new JobRunner($status ?? new CacheJobStatusStore($this->pool), $lock, $lockTtl, $clock, $this->logger),
+            new Retry(),
             $clock,
             $this->logger,
         );
