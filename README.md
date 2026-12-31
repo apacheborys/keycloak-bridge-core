@@ -198,6 +198,33 @@ More about a run:
 - **`verify`** also reads back the users that already have a Keycloak id: each comes out `skipped` or `conflict`.
 - **The lock.** The lock's TTL is two hours by default (`$lockTtl`), and it is not renewed during a run.
 
+### Between the migration and the cut-over
+
+While the app still checks passwords itself, a password it changes must reach Keycloak too (keycloak-cluster
+ADR 0020, TDD-010 §4.4). The app writes its own change, and only to Keycloak; every app learns of it from Keycloak's
+`user.password_changed`.
+
+```php
+// Where the app changes a password (the change-password and reset flows); not on a re-hash at login:
+$services->passwordForwarder($store)->forward($user, $plainPassword);  // null: not migrated yet, nothing to do
+
+// A worker, for a table store (a queue's consumer calls send() for each message instead):
+$result = $forwarder->sendPending(100);  // sent, gone, rejected, retrying, given up
+
+// The listener of Keycloak's UserPasswordChanged, in every app (this one too):
+$dispatcher->listen(UserPasswordChanged::class, new DropLocalPasswordHash($localHashes));
+```
+
+- **The store.** The bridge gives a `PasswordForwardStoreInterface`. It keeps each forward encrypted until it is
+  sent: `PasswordSealer` (sodium, a key derived from the app's secret), or the framework's own encryption.
+- **The worker.** A forward is removed once it is:
+  - sent;
+  - gone (Keycloak has no such user);
+  - refused (Keycloak's password policy, say: logged as a warning);
+  - or failed five times on 429, 5xx or a lost connection.
+- **The listener.** `LocalPasswordHashesInterface::forget()` empties the local hash of the user with that Keycloak id.
+  The app's next login of that user then goes through Keycloak. A user the app does not know is not an error.
+
 ## Development
 
 Run the checks with `composer check`. In keycloak-cluster, `make test REPO=keycloak-bridge-core` runs the CI

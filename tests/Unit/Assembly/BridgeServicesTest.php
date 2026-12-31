@@ -26,6 +26,7 @@ use Apacheborys\KeycloakBridgeCore\Tests\Stub\Job\FixedClock;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\Job\InMemoryJobLock;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\LocalUser;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\Mapper\CustomMappedUserMapper;
+use Apacheborys\KeycloakBridgeCore\Tests\Stub\Migration\InMemoryForwardStore;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\Migration\InMemoryMigrationSource;
 use Apacheborys\KeycloakBridgeCore\Tests\Support\ArraySimpleCache;
 use Apacheborys\KeycloakBridgeCore\Tests\Support\FakeKeycloak;
@@ -324,6 +325,24 @@ final class BridgeServicesTest extends TestCase
         self::assertSame(60, $lock->acquired[1]['ttl']);
         self::assertNotSame($services->userMigrator($source), $services->userMigrator($source));
         self::assertSame([], $this->keycloak->requests, 'no user to migrate: no request');
+    }
+
+    public function testThePasswordForwarderFindsTheRealmOfTheUsersClass(): void
+    {
+        $store = new InMemoryForwardStore();
+        $clock = new FixedClock();
+        $forwarder = $this->services()->passwordForwarder($store, $clock);
+
+        $forward = $forwarder->forward(new LocalUser(), 'New-Secret-1');
+
+        self::assertNotNull($forward);
+        self::assertSame(self::localUserEntity()['realm'], $forward->realm);
+        self::assertSame($clock->now, $forward->createdAt);
+        self::assertSame([], $this->keycloak->requests, 'kept, not sent');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('No user entity is configured for ' . CustomMappedUser::class . '.');
+        $forwarder->forward(new CustomMappedUser(), 'New-Secret-1');
     }
 
     public function testTheReconcilerTakesTheAppsUsers(): void

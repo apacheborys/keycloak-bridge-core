@@ -19,6 +19,15 @@ Needs keycloak-php-client 0.11.
 - `Migration\MigrationUserSourceInterface`, for the bridges.
 - `MigrationCandidate`, `MigrationOptions`, `MigrationOutcome`, `MigrationResult`, `MigrationReport`,
   `MigrationReportWriter` (JSON lines or CSV), `MigrationProgress` and `Retry`.
+- `Migration\PasswordForwarder` (keycloak-cluster ADR 0020, TDD-010 §4.4):
+  - `forward()` keeps a password the app changed for a migrated user;
+  - `sendPending()` (a table) and `send()` (a queue) set it in Keycloak by id;
+  - a forward is removed once sent, gone or refused, or after its fifth failure.
+- `PasswordForward`, `PasswordForwardStoreInterface`, `ForwardOutcome`, `ForwardRunResult`.
+- `PasswordSealer`: encrypts a forward's password while it waits (sodium; needs `ext-sodium`).
+- `Migration\DropLocalPasswordHash`: the listener of `UserPasswordChanged`. It empties the local hash through the
+  bridge's `LocalPasswordHashesInterface`, whoever made the change.
+- `BridgeServices::passwordForwarder()`.
 - `BridgeServices::userMigrator()`, with its own lock TTL (two hours by default); `JobRunner::MIGRATION`.
 
 ## [0.3.0] - 2026-12-30

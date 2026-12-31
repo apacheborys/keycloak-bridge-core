@@ -26,10 +26,13 @@ use Apacheborys\KeycloakBridgeCore\Jwt\JwtRequestAuthenticator;
 use Apacheborys\KeycloakBridgeCore\Mapper\CallsignedLocalUserMapper;
 use Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper;
 use Apacheborys\KeycloakBridgeCore\Migration\MigrationUserSourceInterface;
+use Apacheborys\KeycloakBridgeCore\Migration\PasswordForwarder;
+use Apacheborys\KeycloakBridgeCore\Migration\PasswordForwardStoreInterface;
 use Apacheborys\KeycloakBridgeCore\Migration\Retry;
 use Apacheborys\KeycloakBridgeCore\Migration\UserMigrator;
 use Apacheborys\KeycloakBridgeCore\SigningKeys\SigningKeyRefresher;
 use Apacheborys\KeycloakPhpClient\Cache\SimpleCachePool;
+use Apacheborys\KeycloakPhpClient\Entity\KeycloakUserInterface;
 use Apacheborys\KeycloakPhpClient\Event\KeycloakEventFeed;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientFactory;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface;
@@ -309,6 +312,36 @@ final class BridgeServices
             $source,
             new JobRunner($status ?? new CacheJobStatusStore($this->pool), $lock, $lockTtl, $clock, $this->logger),
             new Retry(),
+            $clock,
+            $this->logger,
+        );
+    }
+
+    /**
+     * The forward of the passwords the app changes (keycloak-cluster ADR 0020, TDD-010 §4.4). The realm of a user is
+     * the one of its class in the user entities.
+     */
+    public function passwordForwarder(
+        PasswordForwardStoreInterface $store,
+        ?ClockInterface $clock = null,
+    ): PasswordForwarder {
+        $realms = [];
+        foreach ($this->userEntities() as $entity) {
+            $realms[$entity->getClassName()] = $entity->getRealm();
+        }
+
+        return new PasswordForwarder(
+            $this->keycloakHttpClient(),
+            $store,
+            static function (KeycloakUserInterface $user) use ($realms): string {
+                foreach ($realms as $className => $realm) {
+                    if ($user instanceof $className) {
+                        return $realm;
+                    }
+                }
+
+                throw new InvalidArgumentException(sprintf('No user entity is configured for %s.', $user::class));
+            },
             $clock,
             $this->logger,
         );
