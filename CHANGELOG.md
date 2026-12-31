@@ -23,6 +23,8 @@ Needs keycloak-php-client 0.11.
   - `forward()` keeps a password the app changed for a migrated user;
   - `sendPending()` (a table) and `send()` (a queue) set it in Keycloak by id;
   - a forward is removed once sent, gone or refused, or after its fifth failure.
+  - only a user's latest password is sent: a store keeps one forward per Keycloak id, and `sendPending()` drops an
+    older one it finds in the same batch (`superseded`).
 - `PasswordForward`, `PasswordForwardStoreInterface`, `ForwardOutcome`, `ForwardRunResult`.
 - `PasswordSealer`: encrypts a forward's password while it waits (sodium; needs `ext-sodium`).
 - `Migration\DropLocalPasswordHash`: the listener of `UserPasswordChanged`. It empties the local hash through the

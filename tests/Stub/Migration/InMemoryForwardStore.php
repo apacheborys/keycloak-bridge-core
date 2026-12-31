@@ -19,6 +19,16 @@ final class InMemoryForwardStore implements PasswordForwardStoreInterface
     #[Override]
     public function add(PasswordForward $forward): void
     {
+        $this->forwards = array_filter(
+            $this->forwards,
+            static fn(PasswordForward $f): bool => $f->keycloakId !== $forward->keycloakId,
+        );
+        $this->forwards[$forward->id] = $forward;
+    }
+
+    /** A queue-like store that keeps every forward, for the in-batch guard. */
+    public function push(PasswordForward $forward): void
+    {
         $this->forwards[$forward->id] = $forward;
     }
 

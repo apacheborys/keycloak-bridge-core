@@ -222,6 +222,9 @@ $dispatcher->listen(UserPasswordChanged::class, new DropLocalPasswordHash($local
   - gone (Keycloak has no such user);
   - refused (Keycloak's password policy, say: logged as a warning);
   - or failed five times on 429, 5xx or a lost connection.
+- **Only the latest password.** The store keeps one forward per Keycloak id, or a retried older password would
+  overwrite a newer one. A queue store deduplicates on the Keycloak id. `sendPending()` also drops, unsent, an older
+  forward it finds in the same batch.
 - **The listener.** `LocalPasswordHashesInterface::forget()` empties the local hash of the user with that Keycloak id.
   The app's next login of that user then goes through Keycloak. A user the app does not know is not an error.
 

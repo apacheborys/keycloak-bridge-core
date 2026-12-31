@@ -115,12 +115,29 @@ final readonly class PasswordForwarder
     }
 
     /**
-     * Sends the store's due forwards. Each is removed when sent, gone, refused, or after its last attempt.
+     * Sends the store's due forwards. Each is removed when sent, gone, refused, or after its last attempt. An older
+     * forward of a user with a newer one in the same batch is removed unsent.
      */
     public function sendPending(int $limit = 100): ForwardRunResult
     {
-        $counts = ['sent' => 0, 'gone' => 0, 'rejected' => 0, 'retrying' => 0, 'givenUp' => 0];
-        foreach ($this->store->due($limit) as $forward) {
+        $counts = ['sent' => 0, 'gone' => 0, 'rejected' => 0, 'retrying' => 0, 'givenUp' => 0, 'superseded' => 0];
+        $due = [...$this->store->due($limit)];
+        $latest = [];
+        foreach ($due as $forward) {
+            $newest = $latest[$forward->keycloakId] ?? null;
+            if ($newest === null || $forward->createdAt >= $newest->createdAt) {
+                $latest[$forward->keycloakId] = $forward;
+            }
+        }
+
+        foreach ($due as $forward) {
+            if ($latest[$forward->keycloakId] !== $forward) {
+                $this->store->remove($forward->id);
+                ++$counts['superseded'];
+
+                continue;
+            }
+
             $outcome = $this->send($forward);
             if ($outcome !== ForwardOutcome::Failed) {
                 $this->store->remove($forward->id);

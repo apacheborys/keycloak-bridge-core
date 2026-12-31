@@ -15,6 +15,7 @@ final readonly class ForwardRunResult
         public int $rejected = 0,
         public int $retrying = 0,
         public int $givenUp = 0,
+        public int $superseded = 0,
     ) {}
 
     /**
@@ -28,6 +29,7 @@ final readonly class ForwardRunResult
             'rejected' => $this->rejected,
             'retrying' => $this->retrying,
             'given_up' => $this->givenUp,
+            'superseded' => $this->superseded,
         ];
     }
 }

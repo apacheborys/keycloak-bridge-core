@@ -10,7 +10,10 @@ namespace Apacheborys\KeycloakBridgeCore\Migration;
  */
 interface PasswordForwardStoreInterface
 {
-    /** Keeps the forward, encrypted. */
+    /**
+     * Keeps the forward, encrypted. It replaces any forward of the same Keycloak id: only the latest password may
+     * reach Keycloak, or a retried older one would overwrite it. A queue store deduplicates on the Keycloak id.
+     */
     public function add(PasswordForward $forward): void;
 
     /**

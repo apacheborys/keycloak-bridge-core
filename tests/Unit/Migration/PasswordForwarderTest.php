@@ -138,8 +138,8 @@ final class PasswordForwarderTest extends TestCase
     public function testSendPendingRemovesWhatIsDoneAndCountsTheRest(): void
     {
         $c = new KeycloakErrorContext('PUT', 'http://keycloak.test/users');
-        foreach (['a', 'b', 'c', 'd'] as $id) {
-            $this->store->add($this->forward($id));
+        foreach (['a', 'b', 'c', 'd'] as $i => $id) {
+            $this->store->add($this->forward($id, keycloakId: self::userId($i)));
         }
         $this->store->add($this->forward('e', attempts: 4));
         $this->answers = [
@@ -165,11 +165,48 @@ final class PasswordForwarderTest extends TestCase
     public function testTheDefaultLimitIsAHundredAndTheCountsAreForTheStatus(): void
     {
         self::assertSame(
-            ['sent' => 0, 'gone' => 0, 'rejected' => 0, 'retrying' => 0, 'given_up' => 0],
+            ['sent' => 0, 'gone' => 0, 'rejected' => 0, 'retrying' => 0, 'given_up' => 0, 'superseded' => 0],
             $this->forwarder()->sendPending()->toCounts(),
         );
         self::assertSame([100], $this->store->limits);
         self::assertSame(5, PasswordForwarder::MAX_ATTEMPTS);
+    }
+
+    public function testOnlyTheLatestPasswordOfAUserIsSent(): void
+    {
+        $old = new PasswordForward('old', 'users', self::KEYCLOAK_ID, 'Old-Secret', new DateTimeImmutable('@100'), 2);
+        $new = new PasswordForward('new', 'users', self::KEYCLOAK_ID, 'New-Secret', new DateTimeImmutable('@200'));
+        $other = new PasswordForward('other', 'users', self::userId(0), 'Other', new DateTimeImmutable('@50'));
+        foreach ([$old, $other, $new] as $f) {
+            $this->store->push($f);
+        }
+
+        $result = $this->forwarder()->sendPending();
+
+        self::assertSame(1, $result->superseded);
+        self::assertSame(2, $result->sent);
+        self::assertSame(['Other', 'New-Secret'], $this->sentPasswords());
+        self::assertSame([], $this->store->forwards);
+    }
+
+    public function testTheSameMomentKeepsTheLaterForward(): void
+    {
+        $at = new DateTimeImmutable('@100');
+        $this->store->push(new PasswordForward('first', 'users', self::KEYCLOAK_ID, 'First', $at));
+        $this->store->push(new PasswordForward('second', 'users', self::KEYCLOAK_ID, 'Second', $at));
+
+        $this->forwarder()->sendPending();
+
+        self::assertSame(['Second'], $this->sentPasswords());
+    }
+
+    public function testAStoreKeepsOneForwardPerUser(): void
+    {
+        $forwarder = $this->forwarder();
+        $forwarder->forward(new LocalUser(keycloakId: self::KEYCLOAK_ID), 'First');
+        $second = $forwarder->forward(new LocalUser(keycloakId: self::KEYCLOAK_ID), 'Second');
+
+        self::assertSame([$second?->id], array_keys($this->store->forwards));
     }
 
     public function testOneAttemptGivesUpAtTheFirstFailure(): void
@@ -232,9 +269,25 @@ final class PasswordForwarderTest extends TestCase
         return new KeycloakException(new KeycloakErrorContext('PUT', 'http://keycloak.test/users', 400));
     }
 
-    private function forward(string $id = 'f-1', int $attempts = 0): PasswordForward
+    private function forward(
+        string $id = 'f-1',
+        int $attempts = 0,
+        string $keycloakId = self::KEYCLOAK_ID,
+    ): PasswordForward {
+        return new PasswordForward($id, 'users', $keycloakId, 'New-Secret-1', new DateTimeImmutable(), $attempts);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function sentPasswords(): array
     {
-        return new PasswordForward($id, 'users', self::KEYCLOAK_ID, 'New-Secret-1', new DateTimeImmutable(), $attempts);
+        return array_map(static fn(SetUserPasswordDto $d): string => $d->getPassword(), $this->sent);
+    }
+
+    private static function userId(int $i): string
+    {
+        return sprintf('00000000-0000-4000-8000-%012d', $i + 1);
     }
 
     private function forwarder(int $maxAttempts = PasswordForwarder::MAX_ATTEMPTS): PasswordForwarder
