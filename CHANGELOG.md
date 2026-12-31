@@ -28,6 +28,11 @@ Needs keycloak-php-client 0.11.
 - `Migration\DropLocalPasswordHash`: the listener of `UserPasswordChanged`. It empties the local hash through the
   bridge's `LocalPasswordHashesInterface`, whoever made the change.
 - `BridgeServices::passwordForwarder()`.
+- `Migration\LegacyCredentialReport` and `LegacyReportResult` (TDD-010 §4.5): migrated users counted by the
+  algorithm of their password. A legacy one means the user has not logged in to Keycloak since the export.
+- `Migration\MigrationPreflight`, `PreflightCheck` and `PreflightStatus` (§4.6): Keycloak readable, the local id
+  attribute declared, a clean dry run.
+- `BridgeServices::legacyCredentialReport()` and `migrationPreflight()`.
 - `BridgeServices::userMigrator()`, with its own lock TTL (two hours by default); `JobRunner::MIGRATION`.
 
 ## [0.3.0] - 2026-12-30

@@ -345,6 +345,20 @@ final class BridgeServicesTest extends TestCase
         $forwarder->forward(new CustomMappedUser(), 'New-Secret-1');
     }
 
+    public function testTheLegacyReportAndThePreflightUseTheRealmOfTheClass(): void
+    {
+        $services = $this->services();
+        $source = new InMemoryMigrationSource();
+
+        self::assertSame(0, $services->legacyCredentialReport($source)->run(LocalUser::class)->users);
+        $preflight = $services->migrationPreflight(LocalUser::class);
+        self::assertNotSame($preflight, $services->migrationPreflight(LocalUser::class));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('No user entity is configured for ' . CustomMappedUser::class . '.');
+        $services->migrationPreflight(CustomMappedUser::class);
+    }
+
     public function testTheReconcilerTakesTheAppsUsers(): void
     {
         $services = $this->services();

@@ -225,6 +225,30 @@ $dispatcher->listen(UserPasswordChanged::class, new DropLocalPasswordHash($local
 - **The listener.** `LocalPasswordHashesInterface::forget()` empties the local hash of the user with that Keycloak id.
   The app's next login of that user then goes through Keycloak. A user the app does not know is not an error.
 
+### Before the migration, and before the decommission
+
+```php
+$checks = $services->migrationPreflight(User::class)->run(
+    fn() => $migrator->run(new MigrationOptions(User::class, limit: 100, dryRun: true)),
+);
+// print $check->line() for each; exit 0 when MigrationPreflight::passed($checks)
+
+$result = $services->legacyCredentialReport($source)->run(User::class, onLegacy: $printLine);
+// exit 0 when $result->isDone()
+```
+
+- **The pre-flight** (keycloak-cluster TDD-010 §4.6) checks three things:
+  - Keycloak answers, and the client may read the realm's users;
+  - the user profile declares the local id attribute;
+  - a dry run of the first batch has no conflict or failure.
+
+  It writes nothing. It cannot check the legacy-hash provider or the realm's flags: the client has no API for them,
+  and the runbook checks them by hand.
+- **The legacy report** (§4.5) reads each migrated user's password credential. A legacy algorithm (`php-bcrypt`,
+  `symfony-pbkdf2`, …, `LegacyCredentialReport::LEGACY_ALGORITHMS`) means the user has not logged in to Keycloak
+  since the export. The runbook removes the provider once the report is done: no legacy hash left, and no user that
+  could not be read.
+
 ## Development
 
 Run the checks with `composer check`. In keycloak-cluster, `make test REPO=keycloak-bridge-core` runs the CI

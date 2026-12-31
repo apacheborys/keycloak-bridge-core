@@ -25,6 +25,8 @@ use Apacheborys\KeycloakBridgeCore\Events\WebhookRequestHandler;
 use Apacheborys\KeycloakBridgeCore\Jwt\JwtRequestAuthenticator;
 use Apacheborys\KeycloakBridgeCore\Mapper\CallsignedLocalUserMapper;
 use Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper;
+use Apacheborys\KeycloakBridgeCore\Migration\LegacyCredentialReport;
+use Apacheborys\KeycloakBridgeCore\Migration\MigrationPreflight;
 use Apacheborys\KeycloakBridgeCore\Migration\MigrationUserSourceInterface;
 use Apacheborys\KeycloakBridgeCore\Migration\PasswordForwarder;
 use Apacheborys\KeycloakBridgeCore\Migration\PasswordForwardStoreInterface;
@@ -325,26 +327,51 @@ final class BridgeServices
         PasswordForwardStoreInterface $store,
         ?ClockInterface $clock = null,
     ): PasswordForwarder {
-        $realms = [];
-        foreach ($this->userEntities() as $entity) {
-            $realms[$entity->getClassName()] = $entity->getRealm();
-        }
-
         return new PasswordForwarder(
             $this->keycloakHttpClient(),
             $store,
-            static function (KeycloakUserInterface $user) use ($realms): string {
-                foreach ($realms as $className => $realm) {
-                    if ($user instanceof $className) {
-                        return $realm;
-                    }
-                }
-
-                throw new InvalidArgumentException(sprintf('No user entity is configured for %s.', $user::class));
-            },
+            fn(KeycloakUserInterface $user): string => $this->userEntity($user::class)->getRealm(),
             $clock,
             $this->logger,
         );
+    }
+
+    /**
+     * The count of migrated users still on a legacy hash (keycloak-cluster TDD-010 §4.5).
+     */
+    public function legacyCredentialReport(MigrationUserSourceInterface $source): LegacyCredentialReport
+    {
+        return new LegacyCredentialReport(
+            $this->keycloakHttpClient(),
+            $source,
+            fn(string $className): string => $this->userEntity($className)->getRealm(),
+        );
+    }
+
+    /**
+     * The checks before a migration of the class (keycloak-cluster TDD-010 §4.6).
+     *
+     * @throws InvalidArgumentException when no user entity is configured for the class
+     */
+    public function migrationPreflight(string $className): MigrationPreflight
+    {
+        return new MigrationPreflight($this->keycloakHttpClient(), $this->userEntity($className));
+    }
+
+    /**
+     * The user entity of the class, or of its nearest configured parent.
+     *
+     * @throws InvalidArgumentException when none is configured
+     */
+    private function userEntity(string $className): UserEntityConfig
+    {
+        foreach ($this->userEntities() as $entity) {
+            if (is_a($className, $entity->getClassName(), true)) {
+                return $entity;
+            }
+        }
+
+        throw new InvalidArgumentException(sprintf('No user entity is configured for %s.', $className));
     }
 
     private function appMapper(string $mapperClass): LocalKeycloakUserBridgeMapperInterface
