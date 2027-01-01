@@ -156,6 +156,10 @@ final class RetryTest extends TestCase
         yield '429' => [new KeycloakRateLimitException($context), true];
         yield '5xx' => [new KeycloakServerException($context), true];
         yield 'lost connection' => [new KeycloakTransportException($context), true];
+        yield '400' => [
+            new KeycloakTransportException(new KeycloakErrorContext('POST', 'http://keycloak.test/users', 400)),
+            false,
+        ];
         yield '409' => [new KeycloakConflictException($context), false];
         yield 'anything else' => [new RuntimeException(), false];
     }

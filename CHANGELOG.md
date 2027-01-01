@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+### Fixed
+
+- A 400 or 422 from Keycloak is final, no longer retried: the client reports it as a `KeycloakTransportException`
+  with its status, which `Retry::isTransientKeycloakError()` took for a lost connection. The migration tried such a
+  user five times, with waits, before it reported it failed; a password forward that Keycloak's password policy
+  refused was retried until given up, instead of counted as rejected.
+
 ## [0.4.0] - 2027-01-01
 
 Needs keycloak-php-client 0.11.
