@@ -5,6 +5,40 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+Needs keycloak-php-client 0.11.
+
+### Added
+
+- `Migration\UserMigrator` (keycloak-cluster ADR 0019, TDD-010 §4.1, TASK-093): moves an app's users into
+  Keycloak, one at a time.
+  - It links a user found by the local id attribute, and creates the others: with their hash, or with
+    `UPDATE_PASSWORD`.
+  - It writes each id back only if the user's hash is unchanged.
+  - It retries Keycloak's 429, 5xx and lost connections, and any error of the write-back.
+  - It reports each user, and resumes where the last run stopped.
+- `Migration\MigrationUserSourceInterface`, for the bridges.
+- `MigrationCandidate`, `MigrationOptions`, `MigrationOutcome`, `MigrationResult`, `MigrationReport`,
+  `MigrationReportWriter` (JSON lines or CSV), `MigrationProgress` and `Retry`.
+- `Migration\PasswordForwarder` (keycloak-cluster ADR 0020, TDD-010 §4.4):
+  - `forward()` keeps a password the app changed for a migrated user;
+  - `sendPending()` (a table) and `send()` (a queue) set it in Keycloak by id;
+  - a forward is removed once sent, gone or refused, or after its fifth failure.
+  - only a user's latest password is sent: a store keeps one forward per Keycloak id, and `sendPending()` drops an
+    older one it finds in the same batch (`superseded`).
+- `PasswordForward`, `PasswordForwardStoreInterface`, `ForwardOutcome`, `ForwardRunResult`.
+- `PasswordSealer`: encrypts a forward's password while it waits (sodium; needs `ext-sodium`).
+- `Migration\DropLocalPasswordHash`: the listener of `UserPasswordChanged`. It empties the local hash through the
+  bridge's `LocalPasswordHashesInterface`, whoever made the change.
+- `BridgeServices::passwordForwarder()`.
+- `Migration\LegacyCredentialReport` and `LegacyReportResult` (TDD-010 §4.5): migrated users counted by the
+  algorithm of their password. A legacy one means the user has not logged in to Keycloak since the export.
+- `Migration\MigrationPreflight`, `PreflightCheck` and `PreflightStatus` (§4.6): Keycloak readable, the local id
+  attribute declared, a clean dry run.
+- `BridgeServices::legacyCredentialReport()` and `migrationPreflight()`.
+- `BridgeServices::userMigrator()`, with its own lock TTL (two hours by default); `JobRunner::MIGRATION`.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added
@@ -86,7 +120,8 @@ All notable changes to this project are documented in this file. The format foll
 - `UserEntityConfig::__construct()` and the factory accept `attributes_map` entries without `attribute_name`,
   `jwt_claim_name` or `create_if_missing`. They were required in code and filled by the Config tree.
 
-[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/apacheborys/keycloak-bridge-core/compare/0.1.0...0.1.1

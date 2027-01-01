@@ -14,6 +14,7 @@ use Apacheborys\KeycloakBridgeCore\Events\JobStatus;
 use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
 use Apacheborys\KeycloakBridgeCore\Events\WebhookOutcome;
 use Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper;
+use Apacheborys\KeycloakBridgeCore\Migration\MigrationOptions;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\AttributeBagReader;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\CustomMappedUser;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\Event\Envelopes;
@@ -25,6 +26,8 @@ use Apacheborys\KeycloakBridgeCore\Tests\Stub\Job\FixedClock;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\Job\InMemoryJobLock;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\LocalUser;
 use Apacheborys\KeycloakBridgeCore\Tests\Stub\Mapper\CustomMappedUserMapper;
+use Apacheborys\KeycloakBridgeCore\Tests\Stub\Migration\InMemoryForwardStore;
+use Apacheborys\KeycloakBridgeCore\Tests\Stub\Migration\InMemoryMigrationSource;
 use Apacheborys\KeycloakBridgeCore\Tests\Support\ArraySimpleCache;
 use Apacheborys\KeycloakBridgeCore\Tests\Support\FakeKeycloak;
 use Apacheborys\KeycloakPhpClient\Cache\SimpleCachePool;
@@ -299,6 +302,61 @@ final class BridgeServicesTest extends TestCase
         $services->jobRunner(status: $status)->run(JobRunner::RECONCILE, 'users', static fn(): array => []);
         self::assertNotNull($status->last(JobRunner::RECONCILE, 'users'));
         self::assertNull(new CacheJobStatusStore($pool)->last(JobRunner::RECONCILE, 'users'));
+    }
+
+    public function testTheUserMigratorRunsUnderTheMigrationLockWithItsOwnTtl(): void
+    {
+        $pool = new InMemoryCachePool();
+        $services = $this->services(cache: $pool);
+        $lock = new InMemoryJobLock();
+        $source = new InMemoryMigrationSource();
+
+        $report = $services->userMigrator($source, $lock)->run(new MigrationOptions(LocalUser::class));
+
+        self::assertSame(0, $report?->total());
+        self::assertSame(7200, $lock->acquired[0]['ttl']);
+        self::assertSame(
+            'keycloak_bridge.lock.migration.' . hash('sha256', LocalUser::class),
+            $lock->acquired[0]['name'],
+        );
+        self::assertNotNull(new CacheJobStatusStore($pool)->last(JobRunner::MIGRATION, LocalUser::class));
+
+        $services->userMigrator($source, $lock, 60)->run(new MigrationOptions(LocalUser::class));
+        self::assertSame(60, $lock->acquired[1]['ttl']);
+        self::assertNotSame($services->userMigrator($source), $services->userMigrator($source));
+        self::assertSame([], $this->keycloak->requests, 'no user to migrate: no request');
+    }
+
+    public function testThePasswordForwarderFindsTheRealmOfTheUsersClass(): void
+    {
+        $store = new InMemoryForwardStore();
+        $clock = new FixedClock();
+        $forwarder = $this->services()->passwordForwarder($store, $clock);
+
+        $forward = $forwarder->forward(new LocalUser(), 'New-Secret-1');
+
+        self::assertNotNull($forward);
+        self::assertSame(self::localUserEntity()['realm'], $forward->realm);
+        self::assertSame($clock->now, $forward->createdAt);
+        self::assertSame([], $this->keycloak->requests, 'kept, not sent');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('No user entity is configured for ' . CustomMappedUser::class . '.');
+        $forwarder->forward(new CustomMappedUser(), 'New-Secret-1');
+    }
+
+    public function testTheLegacyReportAndThePreflightUseTheRealmOfTheClass(): void
+    {
+        $services = $this->services();
+        $source = new InMemoryMigrationSource();
+
+        self::assertSame(0, $services->legacyCredentialReport($source)->run(LocalUser::class)->users);
+        $preflight = $services->migrationPreflight(LocalUser::class);
+        self::assertNotSame($preflight, $services->migrationPreflight(LocalUser::class));
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs('No user entity is configured for ' . CustomMappedUser::class . '.');
+        $services->migrationPreflight(CustomMappedUser::class);
     }
 
     public function testTheReconcilerTakesTheAppsUsers(): void
