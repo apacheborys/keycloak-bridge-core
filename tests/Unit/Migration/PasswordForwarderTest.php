@@ -96,6 +96,10 @@ final class PasswordForwarderTest extends TestCase
         $c = new KeycloakErrorContext('PUT', 'http://keycloak.test/users');
         yield 'user deleted' => [new KeycloakNotFoundException($c), ForwardOutcome::Gone];
         yield 'password policy' => [self::badRequest(), ForwardOutcome::Rejected];
+        yield 'password policy, as the client reports it' => [
+            new KeycloakTransportException(new KeycloakErrorContext('PUT', 'http://keycloak.test/users', 400)),
+            ForwardOutcome::Rejected,
+        ];
         yield '429' => [new KeycloakRateLimitException($c), ForwardOutcome::Failed];
         yield '5xx' => [new KeycloakServerException($c), ForwardOutcome::Failed];
         yield 'lost connection' => [new KeycloakTransportException($c), ForwardOutcome::Failed];

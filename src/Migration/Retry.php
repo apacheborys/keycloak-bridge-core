@@ -49,13 +49,14 @@ final readonly class Retry
     }
 
     /**
-     * Keycloak's answers worth another try: 429, 5xx, and a lost connection. A 4xx other than 429 is final.
+     * Keycloak's answers worth another try: 429, 5xx, and a lost connection. A 4xx other than 429 is final: the
+     * client reports a 400 or 422 as a transport error too, but with its status.
      */
     public static function isTransientKeycloakError(Throwable $e): bool
     {
         return $e instanceof KeycloakRateLimitException
             || $e instanceof KeycloakServerException
-            || $e instanceof KeycloakTransportException;
+            || ($e instanceof KeycloakTransportException && $e->getContext()->getStatusCode() === null);
     }
 
     /**
